@@ -1,0 +1,91 @@
+# =====================================================================
+# 02 — Unjuk kerja CRUD di Elasticsearch (index `setoran`)
+# Jalankan berurutan di Kibana Dev Tools, screenshot tiap hasilnya.
+# Versi Python: 02_crud_setoran.py
+#
+# Catatan penting: dokumen uji memakai _id "uji-crud-001" dan
+# id_setoran = 0. Jangan pakai id_setoran besar (mis. 9001), karena
+# es_client.py mencari max(id_setoran) sebagai titik sinkron. ID besar
+# akan membuat setoran baru dari MySQL tidak ikut tersinkron.
+# =====================================================================
+
+# ---------- SELECT ----------
+# Proses bisnis: admin melihat setoran limbah kategori tertentu yang
+# statusnya tertentu, diurutkan dari yang terbaru.
+# Ganti "Plastik" dan "selesai" sesuai isi data kalian.
+GET setoran/_search
+{
+  "query": {
+    "bool": {
+      "filter": [
+        { "term": { "kategori.keyword": "Plastik" } },
+        { "term": { "status_setoran.keyword": "selesai" } }
+      ]
+    }
+  },
+  "sort": [ { "tanggal_setoran": "desc" } ],
+  "_source": ["id_setoran", "tanggal_setoran", "pengguna.nama", "jenis_limbah", "jumlah", "subtotal_setor"]
+}
+
+# SELECT agregasi: total berat & nilai setoran per kategori
+GET setoran/_search
+{
+  "size": 0,
+  "aggs": {
+    "per_kategori": {
+      "terms": { "field": "kategori.keyword" },
+      "aggs": {
+        "total_jumlah":   { "sum": { "field": "jumlah" } },
+        "total_subtotal": { "sum": { "field": "subtotal_setor" } }
+      }
+    }
+  }
+}
+
+# ---------- INSERT ----------
+# Proses bisnis: rumah tangga menyetorkan limbah baru.
+# _create gagal (409) kalau _id sudah ada, jadi tidak menimpa data.
+PUT setoran/_create/uji-crud-001?refresh=wait_for
+{
+  "id_setoran": 0,
+  "tanggal_setoran": "2026-12-16",
+  "status_setoran": "menunggu",
+  "jumlah": 5,
+  "harga_setor": 3000,
+  "subtotal_setor": 15000,
+  "pengguna": { "id": 1, "nama": "Pengguna Uji", "tipe": "rumah_tangga" },
+  "kota": "Madiun",
+  "jenis_limbah": "Botol PET",
+  "kategori": "Plastik"
+}
+
+# Verifikasi INSERT
+GET setoran/_doc/uji-crud-001
+
+# ---------- UPDATE ----------
+# Proses bisnis: admin memverifikasi setoran, jumlah hasil timbang
+# dikoreksi, status berubah.
+POST setoran/_update/uji-crud-001?refresh=wait_for
+{
+  "doc": {
+    "status_setoran": "selesai",
+    "jumlah": 6,
+    "subtotal_setor": 18000
+  }
+}
+
+# Verifikasi UPDATE (lihat _version naik jadi 2)
+GET setoran/_doc/uji-crud-001
+
+# ---------- DELETE ----------
+# Proses bisnis: data uji / setoran batal dihapus secara terkontrol.
+DELETE setoran/_doc/uji-crud-001?refresh=wait_for
+
+# Verifikasi DELETE: harus "found": false
+GET setoran/_doc/uji-crud-001
+
+# Verifikasi lewat pencarian: hits.total.value harus 0
+GET setoran/_search
+{
+  "query": { "ids": { "values": ["uji-crud-001"] } }
+}

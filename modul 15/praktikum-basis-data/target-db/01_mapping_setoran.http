@@ -1,0 +1,37 @@
+# =====================================================================
+# 01 — Struktur index `setoran` di Elasticsearch (DBMS tujuan migrasi)
+# Jalankan di Kibana Dev Tools. Tanpa Kibana: pakai 01_mapping_setoran.py
+# =====================================================================
+# PERINGATAN: perintah DELETE di bawah menghapus seluruh index.
+# Jalankan hanya kalau ingin membangun ulang index dari nol (rerun bersih),
+# lalu isi ulang datanya dengan es_client.py.
+
+DELETE setoran
+
+PUT setoran
+{
+  "mappings": {
+    "properties": {
+      "id_setoran":      { "type": "integer" },
+      "tanggal_setoran": { "type": "date" },
+      "status_setoran":  { "type": "text", "fields": { "keyword": { "type": "keyword" } } },
+      "jumlah":          { "type": "float" },
+      "harga_setor":     { "type": "float" },
+      "subtotal_setor":  { "type": "float" },
+      "pengguna": {
+        "properties": {
+          "id":   { "type": "integer" },
+          "nama": { "type": "text", "fields": { "keyword": { "type": "keyword" } } },
+          "tipe": { "type": "text", "fields": { "keyword": { "type": "keyword" } } }
+        }
+      },
+      "kota":         { "type": "text", "fields": { "keyword": { "type": "keyword" } } },
+      "jenis_limbah": { "type": "text", "fields": { "keyword": { "type": "keyword" } } },
+      "kategori":     { "type": "text", "fields": { "keyword": { "type": "keyword" } } }
+    }
+  }
+}
+
+# Cek hasilnya
+GET setoran/_mapping
+GET setoran/_count
