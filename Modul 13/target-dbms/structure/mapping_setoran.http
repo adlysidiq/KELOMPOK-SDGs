@@ -1,0 +1,48 @@
+# =====================================================================
+# Modul 13 - STRUKTUR DBMS TUJUAN (Elasticsearch 9.5.6)
+# Index `setoran`: satu dokumen per setoran (hasil denormalisasi).
+# Jalankan di Kibana Dev Tools, atau lewat Postman dengan method & path
+# yang sama (host http://localhost:9200).
+# =====================================================================
+#
+# Pemetaan tipe:
+#   INT     -> integer
+#   DECIMAL -> float
+#   DATE    -> date (ISO YYYY-MM-DD)
+#   VARCHAR/ENUM -> text + sub-field .keyword
+#     - text      : untuk pencarian full-text, fuzzy, autocomplete
+#     - .keyword  : untuk filter (term), sorting, dan agregasi
+#       (contoh: kategori.keyword, status_setoran.keyword)
+
+# PERINGATAN: menghapus index lama. Jalankan hanya untuk migrasi ulang dari nol.
+DELETE setoran
+
+PUT setoran
+{
+  "mappings": {
+    "properties": {
+      "id_setoran":      { "type": "integer" },
+      "tanggal_setoran": { "type": "date", "format": "yyyy-MM-dd" },
+      "status_setoran":  { "type": "text", "fields": { "keyword": { "type": "keyword" } } },
+      "jumlah":          { "type": "float" },
+      "harga_setor":     { "type": "float" },
+      "subtotal_setor":  { "type": "float" },
+      "pengguna": {
+        "properties": {
+          "id":   { "type": "integer" },
+          "nama": { "type": "text", "fields": { "keyword": { "type": "keyword" } } },
+          "tipe": { "type": "text", "fields": { "keyword": { "type": "keyword" } } }
+        }
+      },
+      "kota":         { "type": "text", "fields": { "keyword": { "type": "keyword" } } },
+      "jenis_limbah": { "type": "text", "fields": { "keyword": { "type": "keyword" } } },
+      "kategori":     { "type": "text", "fields": { "keyword": { "type": "keyword" } } }
+    }
+  }
+}
+
+# Cek struktur index
+GET setoran/_mapping
+
+# Validasi hasil migrasi: bandingkan dengan SELECT COUNT(*) FROM setoran;
+GET setoran/_count

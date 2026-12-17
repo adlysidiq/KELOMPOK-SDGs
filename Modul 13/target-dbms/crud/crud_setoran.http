@@ -1,0 +1,43 @@
+# =====================================================================
+# Modul 13 - OPERASI CRUD di Elasticsearch (index `setoran`)
+# Dijalankan lewat Postman (host http://localhost:9200) atau Kibana Dev Tools.
+# Bukti hasil: evidence/screenshots/
+# =====================================================================
+
+# ---------- CREATE ----------
+# Menambah dokumen setoran baru dengan _id 999999.
+# Hasil: "result": "created"
+POST setoran/_doc/999999
+{
+  "id_setoran": 999999,
+  "tanggal_setoran": "2026-12-02",
+  "status_setoran": "menunggu",
+  "jumlah": 10,
+  "harga_setor": 3500,
+  "subtotal_setor": 35000,
+  "pengguna": { "id": 100010, "nama": "Siti Lestari", "tipe": "umkm" },
+  "kota": "Madiun",
+  "jenis_limbah": "Botol PET",
+  "kategori": "Plastik"
+}
+
+# ---------- READ ----------
+# Mengambil dokumen berdasarkan _id.
+# Hasil: "found": true beserta isi _source
+GET setoran/_doc/999999
+
+# ---------- UPDATE ----------
+# Partial update: hanya field status_setoran yang diubah.
+# Hasil: "result": "updated", _version bertambah
+POST setoran/_update/999999
+{
+  "doc": { "status_setoran": "disetujui" }
+}
+
+# ---------- DELETE ----------
+# Menghapus dokumen.
+# Hasil: "result": "deleted"
+DELETE setoran/_doc/999999
+
+# Verifikasi DELETE: harus "found": false
+GET setoran/_doc/999999

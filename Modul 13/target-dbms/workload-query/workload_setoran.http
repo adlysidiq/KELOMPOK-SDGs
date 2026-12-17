@@ -1,0 +1,70 @@
+# =====================================================================
+# Modul 13 - QUERY SESUAI WORKLOAD (alasan migrasi ke Elasticsearch)
+# Pencarian teks, toleransi salah ketik, autocomplete, filter, sorting.
+# Bukti hasil: evidence/screenshots/
+# =====================================================================
+
+# ---------- 1. Pencarian full-text / keyword listing ----------
+# Mencari "plastik" di jenis_limbah (bobot 2x) dan kategori,
+# hasil diurutkan berdasarkan skor relevansi.
+POST setoran/_search
+{
+  "query": {
+    "multi_match": {
+      "query": "plastik",
+      "fields": ["jenis_limbah^2", "kategori"]
+    }
+  }
+}
+
+# ---------- 2. Toleransi salah ketik (fuzzy) ----------
+# "plastk" (typo) tetap menemukan dokumen kategori Plastik.
+# Di MySQL, LIKE '%plastk%' tidak akan menemukan apa pun.
+POST setoran/_search
+{
+  "query": {
+    "multi_match": {
+      "query": "plastk",
+      "fields": ["jenis_limbah", "kategori"],
+      "fuzziness": "AUTO"
+    }
+  }
+}
+
+# ---------- 3. Autocomplete ----------
+# Pengguna baru mengetik "bot" -> muncul saran "Botol PET".
+POST setoran/_search
+{
+  "_source": ["jenis_limbah", "kategori"],
+  "query": {
+    "match_phrase_prefix": { "jenis_limbah": "bot" }
+  }
+}
+
+# ---------- 4. Filter jumlah tersedia + sorting ----------
+# Status tertentu dengan jumlah >= 10, diurutkan dari subtotal terbesar.
+POST setoran/_search
+{
+  "track_scores": true,
+  "query": {
+    "bool": {
+      "filter": [
+        { "term":  { "status_setoran.keyword": "diverifikasi" } },
+        { "range": { "jumlah": { "gte": 10 } } }
+      ]
+    }
+  },
+  "sort": [ { "subtotal_setor": "desc" } ]
+}
+
+# ---------- 5. Filter kategori / jenis ----------
+POST setoran/_search
+{
+  "query": {
+    "bool": {
+      "filter": [
+        { "term": { "kategori.keyword": "Plastik" } }
+      ]
+    }
+  }
+}
