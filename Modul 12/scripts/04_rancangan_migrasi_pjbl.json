@@ -1,0 +1,130 @@
+// PUT listing_limbah
+ {
+   "settings": {
+ 	"number_of_shards": 1,
+ 	"number_of_replicas": 1,
+ 	"analysis": { "normalizer": { "lc": { "type": "custom", "filter": ["lowercase"] } } }
+   },
+   "mappings": {
+ 	"properties": {
+   	"id_setoran": { "type": "long" },
+   	"tanggal_setoran": { "type": "date", "format": "yyyy-MM-dd" },
+   	"status_setoran": { "type": "keyword" },
+   	"jumlah": { "type": "scaled_float", "scaling_factor": 100 },
+   	"foto_bukti": { "type": "keyword", "index": false },
+   	"jenis": { "properties": {
+     	"id_jenis": { "type": "long" },
+     	"nama_jenis": { "type": "text", "analyzer": "indonesian",
+                         "fields": { "raw": { "type": "keyword", "normalizer": "lc" } } },
+     	"harga": { "type": "scaled_float", "scaling_factor": 100 },
+     	"stok_limbah": { "type": "scaled_float", "scaling_factor": 100 }
+   	} },
+   	"kategori": { "properties": {
+     	"id_kategori": { "type": "long" },
+     	"nama_kategori": { "type": "keyword", "normalizer": "lc" }
+   	} },
+   	"penjual": { "properties": {
+     	"id_pengguna": { "type": "long" },
+     	"nama": { "type": "text" },
+     	"tipe_pengguna": { "type": "keyword" },
+     	"status_akun": { "type": "keyword" },
+     	"nama_usaha": { "type": "text" },
+     	"jenis_usaha": { "type": "text" }
+   	} },
+   	"lokasi": { "properties": { "kota": { "type": "keyword", "normalizer": "lc" } } }
+ 	}
+   }
+ }
+// Contoh dokumen:
+{
+   "id_setoran": 700001,
+   "tanggal_setoran": "2026-11-20",
+   "status_setoran": "disetujui",
+   "jumlah": 25.5,
+   "foto_bukti": "bukti/700001.jpg",
+   "jenis": { "id_jenis": 3, "nama_jenis": "Botol plastik PET", "harga": 4500, "stok_limbah": 120 },
+   "kategori": { "id_kategori": 1, "nama_kategori": "Plastik" },
+   "penjual": { "id_pengguna": 100001, "nama": "Budi", "tipe_pengguna": "umkm",
+            	"status_akun": "aktif", "nama_usaha": "Warung Budi", "jenis_usaha": "Kuliner" },
+   "lokasi": { "kota": "Madiun" }
+ }
+
+// PUT _security/role/olutra_admin
+ {
+   "cluster": ["monitor"],
+   "indices": [{ "names": ["listing_limbah"],
+             	"privileges": ["read", "index", "delete", "view_index_metadata"] }]
+ }
+
+ // PUT _security/role/olutra_pembeli
+ {
+   "indices": [{
+ 	"names": ["listing_limbah"],
+ 	"privileges": ["read"],
+ 	"field_security": { "grant": ["*"], "except": ["penjual.id_pengguna"] },
+ 	"query": "{\"term\":{\"status_setoran\":\"disetujui\"}}"
+   }]
+ }
+
+// PUT _security/role/olutra_penjual
+ {
+   "indices": [{
+ 	"names": ["listing_limbah"],
+ 	"privileges": ["read"],
+ 	"query": "{\"template\":{\"source\":{\"term\":{\"penjual.id_pengguna\":\"{{_user.metadata.id_pengguna}}\"}}}}"
+   }]
+ }
+
+// PUT _security/role/olutra_app_indexer
+ {
+   "indices": [{ "names": ["listing_limbah"],
+             	"privileges": ["create_index", "write", "view_index_metadata"] }]
+ }
+
+// PUT _security/user/admin_olutra
+ { "password": "GANTI_PASSWORD_KUAT", "roles": ["olutra_admin"] }
+
+// PUT _security/user/rt_budi
+ { "password": "GANTI_PASSWORD_KUAT",
+   "roles": ["olutra_pembeli", "olutra_penjual"],
+   "metadata": { "id_pengguna": 100001, "tipe_pengguna": "rumah_tangga" } }
+
+// PUT _security/user/industri_a
+ { "password": "GANTI_PASSWORD_KUAT",
+   "roles": ["olutra_pembeli"],
+   "metadata": { "id_pengguna": 100002, "tipe_pengguna": "industri" } }
+
+// PUT _security/user/svc_olutra_app
+ { "password": "GANTI_PASSWORD_KUAT", "roles": ["olutra_app_indexer"] }
+//Catatan: DLS (query) dan FLS (field_security) pada role adalah fitur berlisensi (Platinum/Enterprise atau masa trial 30 hari). Jika memakai lisensi Basic (gratis), pakai alternatif filtered alias, lalu beri role olutra_pembeli akses ke alias tersebut, bukan ke indeks:
+//POST _aliases
+ { "actions": [{ "add": { "index": "listing_limbah", "alias": "listing_publik",
+                          "filter": { "term": { "status_setoran": "disetujui" } } } }] }
+// GET listing_limbah/_search
+ {
+   "_source": ["id_setoran", "jenis.nama_jenis", "jenis.harga", "jenis.stok_limbah",
+               "kategori.nama_kategori", "lokasi.kota", "penjual.nama_usaha"],
+   "query": {
+ 	"bool": {
+   	"must": [
+     	{ "multi_match": { "query": "botol plastik",
+                            "fields": ["jenis.nama_jenis^2", "penjual.nama_usaha"],
+                            "fuzziness": "AUTO" } }
+   	],
+   	"filter": [
+     	{ "term":  { "status_setoran": "disetujui" } },
+     	{ "term":  { "penjual.status_akun": "aktif" } },
+     	{ "term":  { "kategori.nama_kategori": "Plastik" } },
+     	{ "range": { "jenis.harga": { "lte": 5000 } } },
+     	{ "range": { "jenis.stok_limbah": { "gt": 0 } } },
+     	{ "term":  { "lokasi.kota": "Madiun" } }
+   	]
+ 	}
+   },
+   "sort": [ { "_score": "desc" }, { "jenis.harga": "asc" } ],
+   "from": 0,
+   "size": 10
+ }
+// 4. Sinkronisasi stok saat ada pembelian (partial update):
+// POST listing_limbah/_update/700001
+ { "doc": { "jenis": { "stok_limbah": 95 } } }

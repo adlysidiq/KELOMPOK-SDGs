@@ -1,9 +1,9 @@
-
+// Buat API Key (report_user_key)
+// POST /_security/api_key
 {
-  "create_role": {
-    "method": "POST",
-    "path": "/_security/role/trips_reader",
-    "body": {
+  "name": "report_user_key",
+  "role_descriptors": {
+    "report_role": {
       "indices": [
         {
           "names": [
@@ -15,36 +15,54 @@
         }
       ]
     }
-  },
-  "create_user": {
-    "method": "POST",
-    "path": "/_security/user/report_user",
-    "body": {
-      "password": "dimassearchenginedatabase",
-      "roles": [
-        "trips_reader"
+  }
+}
+
+// Hapus / Invalidasi API Key
+// DELETE /_security/api_key
+{
+  "owner": true
+}
+// Buat Role (trips_reader)
+// POST /_security/role/trips_reader
+{
+  "indices": [
+    {
+      "names": [
+        "trips"
+      ],
+      "privileges": [
+        "read"
       ]
     }
-  },
-  "create_api_key": {
-    "method": "POST",
-    "path": "/_security/api_key",
-    "body": {
-      "name": "report_key",
-      "role_descriptors": {
-        "trips_reader": {
-          "indices": [
-            {
-              "names": [
-                "trips"
-              ],
-              "privileges": [
-                "read"
-              ]
-            }
+  ]
+}
+
+// Buat User (report_user)
+// POST /_security/user/report_user
+{
+  "password": "dimassearchenginedatabase",
+  "roles": [
+    "trips_reader"
+  ]
+}
+
+// Buat API Key (report_key)
+// POST /_security/api_key
+{
+  "name": "report_key",
+  "role_descriptors": {
+    "trips_reader": {
+      "indices": [
+        {
+          "names": [
+            "trips"
+          ],
+          "privileges": [
+            "read"
           ]
         }
-      }
+      ]
     }
   }
 }
