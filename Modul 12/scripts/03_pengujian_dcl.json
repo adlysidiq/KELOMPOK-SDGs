@@ -1,0 +1,50 @@
+
+{
+  "create_role": {
+    "method": "POST",
+    "path": "/_security/role/trips_reader",
+    "body": {
+      "indices": [
+        {
+          "names": [
+            "trips"
+          ],
+          "privileges": [
+            "read"
+          ]
+        }
+      ]
+    }
+  },
+  "create_user": {
+    "method": "POST",
+    "path": "/_security/user/report_user",
+    "body": {
+      "password": "dimassearchenginedatabase",
+      "roles": [
+        "trips_reader"
+      ]
+    }
+  },
+  "create_api_key": {
+    "method": "POST",
+    "path": "/_security/api_key",
+    "body": {
+      "name": "report_key",
+      "role_descriptors": {
+        "trips_reader": {
+          "indices": [
+            {
+              "names": [
+                "trips"
+              ],
+              "privileges": [
+                "read"
+              ]
+            }
+          ]
+        }
+      }
+    }
+  }
+}

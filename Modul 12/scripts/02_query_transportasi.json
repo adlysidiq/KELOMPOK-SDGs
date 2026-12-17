@@ -1,0 +1,15 @@
+
+{
+  "GET": "/trips/_search"
+}
+{
+  "_source": ["trip_id", "started_at", "route_name"],
+  "query": {
+    "bool": {
+      "filter": [
+        { "term": { "route_id": 12 } },
+        { "range": { "started_at": { "gte": "2026-11-01" } } }
+      ]
+    }
+  }
+}
